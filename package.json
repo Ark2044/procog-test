@@ -34,7 +34,7 @@
     "@upstash/redis": "^1.38.0",
     "appwrite": "^16.1.0",
     "axios": "^1.16.1",
-    "cheerio": "^1.2.0",
+    "cheerio": "1.2.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
     "date-fns": "^4.1.0",
@@ -42,7 +42,7 @@
     "immer": "^10.1.1",
     "lucide-react": "^1.16.0",
     "natural": "^8.0.1",
-    "next": "^16.2.6",
+    "next": "16.5.3",
     "node-appwrite": "^14.2.0",
     "react": "^19.2.6",
     "react-datepicker": "^9.1.0",
@@ -73,5 +73,12 @@
     "tailwindcss": "^4.3.0",
     "ts-node": "^10.9.2",
     "typescript": "^5.7.2"
+  },
+  "overrides": {
+    "css-what": "8.1.0",
+    "domutils": "4.1.2",
+    "parse5": "8.1.1",
+    "parse5-htmlparser2-tree-adapter": "8.0.2",
+    "parse5-parser-stream": "8.1.1"
   }
 }

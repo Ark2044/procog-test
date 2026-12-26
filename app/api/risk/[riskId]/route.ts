@@ -6,6 +6,7 @@ import { handleApiError, validateRequestBody } from "@/lib/apiUtils";
 import { hasRiskPermission } from "@/lib/permissions";
 import { sendRiskNotification } from "@/utils/emailService";
 import { Risk } from "@/types/Risk";
+import { getAuthenticatedUser } from "@/lib/serverAuth";
 
 export async function GET(
   request: NextRequest,
@@ -19,6 +20,17 @@ export async function GET(
 
   try {
     const risk = await databases.getDocument(db, riskCollection, riskId);
+    const user = await getAuthenticatedUser(request);
+    if (risk.isConfidential) {
+      if (
+        !user ||
+        (risk.authorId !== user.$id &&
+          user.prefs?.role !== "admin" &&
+          !risk.authorizedViewers?.includes(user.$id))
+      ) {
+        return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+      }
+    }
     return NextResponse.json(risk);
   } catch (error) {
     return handleApiError(error);
@@ -36,6 +48,10 @@ export async function PUT(
   }
 
   try {
+    const user = await getAuthenticatedUser(request);
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
     const body = await validateRequestBody(request);
 
     // Enhanced validation using validateString for title and content
@@ -123,40 +139,20 @@ export async function PUT(
     }
 
     // Permission check
-    if (body.userId) {
-      try {
-        // Get the user from the database
-        const userObj = await users.get(body.userId as string);
-
-        // Add required UserPrefs properties
-        const userWithPrefs = {
-          ...userObj,
-          prefs: {
-            ...userObj.prefs,
-            role: userObj.prefs?.role || "user",
-            department: userObj.prefs?.department || "",
-            reputation: userObj.prefs?.reputation || 0,
-          },
-        };
-
-        const hasPermission = await hasRiskPermission(
-          userWithPrefs,
-          riskId,
-          "update"
-        );
+    try {
+        const hasPermission = await hasRiskPermission(user, riskId, "update");
         if (!hasPermission) {
           return NextResponse.json(
             { error: "Permission denied" },
             { status: 403 }
           );
         }
-      } catch (error) {
-        console.error("Error checking permissions:", error);
-        return NextResponse.json(
-          { error: "Failed to validate permissions" },
-          { status: 500 }
-        );
-      }
+    } catch (error) {
+      console.error("Error checking permissions:", error);
+      return NextResponse.json(
+        { error: "Failed to validate permissions" },
+        { status: 500 }
+      );
     }
 
     // Check if a notification should be sent
@@ -248,6 +244,14 @@ export async function DELETE(
   }
 
   try {
+    const user = await getAuthenticatedUser(request);
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const hasPermission = await hasRiskPermission(user, riskId, "delete");
+    if (!hasPermission) {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
     // Get risk details to check for attachments
     const risk = await databases.getDocument(db, riskCollection, riskId);
 

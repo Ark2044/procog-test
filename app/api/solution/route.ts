@@ -3,20 +3,31 @@ import { databases, users } from "@/models/server/config";
 import { NextRequest, NextResponse } from "next/server";
 import { ID } from "node-appwrite";
 import { UserPrefs } from "@/store/Auth"
+import { getAuthenticatedUser } from "@/lib/serverAuth";
 
 export async function POST(request: NextRequest) {
     try {
-        const { riskId, solution, authorId } = await request.json();
+        const user = await getAuthenticatedUser(request);
+        if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        const { riskId, solution } = await request.json();
+        if (
+            typeof riskId !== "string" ||
+            typeof solution !== "string" ||
+            !riskId.trim() ||
+            !solution.trim()
+        ) {
+            return NextResponse.json({ error: "Invalid solution" }, { status: 400 });
+        }
 
         const response = await databases.createDocument(db, solutionCollection, ID.unique(), {
             content: solution,
-            authorId: authorId,
+            authorId: user.$id,
             riskId: riskId,
         });
 
         // Increase author reputation
-        const prefs = await users.getPrefs<UserPrefs>(authorId);
-        await users.updatePrefs(authorId, {
+        const prefs = await users.getPrefs<UserPrefs>(user.$id);
+        await users.updatePrefs(user.$id, {
             reputation: Number(prefs.reputation) + 1,
         });
 
@@ -36,9 +47,14 @@ export async function POST(request: NextRequest) {
 
 export async function DELETE(request: NextRequest) {
     try {
+        const user = await getAuthenticatedUser(request);
+        if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
         const { solutionId } = await request.json();
 
         const answer = await databases.getDocument(db, solutionCollection, solutionId);
+        if (answer.authorId !== user.$id && user.prefs?.role !== "admin") {
+            return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+        }
         const response = await databases.deleteDocument(db, solutionCollection, solutionId);
 
         // Decrease the reputation

@@ -15,6 +15,7 @@ import {
 } from "@/lib/rateLimit";
 import { sendCommentNotification } from "@/utils/emailService";
 import { Comment } from "@/types/Comment";
+import { getAuthenticatedUser } from "@/lib/serverAuth";
 
 export async function GET(request: NextRequest) {
   const searchParams = request.nextUrl.searchParams;
@@ -66,12 +67,16 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
+    const user = await getAuthenticatedUser(request);
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
     const rawBody = await validateRequestBody(request, "/api/comments");
 
     // Safely cast and validate the body
     const body = {
       content: rawBody.content as string,
-      authorId: rawBody.authorId as string,
+      authorId: user.$id,
       riskId: rawBody.riskId as string,
       parentId: rawBody.parentId as string | undefined,
       type: rawBody.type as "answer" | "question",

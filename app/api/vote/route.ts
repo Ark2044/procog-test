@@ -3,10 +3,22 @@ import { databases, users } from "@/models/server/config";
 import { UserPrefs } from "@/store/Auth";
 import { NextRequest, NextResponse } from "next/server";
 import { ID, Query } from "node-appwrite";
+import { getAuthenticatedUser } from "@/lib/serverAuth";
 
 export async function POST(request: NextRequest) {
     try {
-        const { votedById, voteStatus, type, typeId } = await request.json();
+        const user = await getAuthenticatedUser(request);
+        if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+        const votedById = user.$id;
+        const { voteStatus, type, typeId } = await request.json();
+        if (
+            !["upvoted", "downvoted"].includes(voteStatus) ||
+            !["risk", "question", "solution", "answer"].includes(type) ||
+            typeof typeId !== "string" ||
+            !typeId.trim()
+        ) {
+            return NextResponse.json({ error: "Invalid vote" }, { status: 400 });
+        }
 
         const response = await databases.listDocuments(db, voteCollection, [
             Query.equal("type", type),

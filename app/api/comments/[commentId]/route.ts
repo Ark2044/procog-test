@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { databases } from "@/models/client/config";
 import { commentCollection, db } from "@/models/name";
+import { getAuthenticatedUser } from "@/lib/serverAuth";
 
 export async function PUT(
   request: NextRequest,
@@ -10,6 +11,10 @@ export async function PUT(
   const { commentId } = await params;
 
   try {
+    const user = await getAuthenticatedUser(request);
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
     const body = await request.json();
     const { content, mentions } = body;
 
@@ -18,6 +23,11 @@ export async function PUT(
         { error: "Content is required" },
         { status: 400 }
       );
+    }
+
+    const existing = await databases.getDocument(db, commentCollection, commentId);
+    if (existing.authorId !== user.$id && user.prefs?.role !== "admin") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     const comment = await databases.updateDocument(
@@ -46,6 +56,14 @@ export async function DELETE(
 ) {
   const { commentId } = await params;
   try {
+    const user = await getAuthenticatedUser(request);
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+    const existing = await databases.getDocument(db, commentCollection, commentId);
+    if (existing.authorId !== user.$id && user.prefs?.role !== "admin") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
     await databases.deleteDocument(db, commentCollection, commentId);
     return NextResponse.json({ success: true });
   } catch (error) {
