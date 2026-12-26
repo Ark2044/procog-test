@@ -371,7 +371,7 @@ export function isSuspiciousInput(input: string): boolean {
     /[\n\r]|\b(ping|wget|curl|bash|cmd|powershell|echo|rm -rf)\b/i;
 
   // Check for suspicious input patterns like just dots, repeated characters, or too many symbols
-  const suspiciousPatterns = /^[.,-_*]+$|(.)\1{5,}/;
+  const suspiciousPatterns = /^[.,\-_*]+$|(.)\1{5,}/;
 
   return (
     sqlPatterns.test(input) ||
